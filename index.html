@@ -80,6 +80,17 @@
   .app-pv{background:linear-gradient(180deg,#0f2030,#0c1826); border-color:#1d4668}
   .app-hs{background:linear-gradient(180deg,#141a2e,#101427); border-color:#2a3a66}
 
+  /* play a song */
+  .play-row{display:flex; gap:10px}
+  .play-row input{flex:1; min-width:0; padding:13px 14px; border-radius:12px; border:1px solid var(--line);
+    background:#0d1424; color:var(--txt); font-size:14px}
+  .play-row input:focus{outline:none; border-color:var(--accent)}
+  .playbtn{padding:0 20px; border-radius:12px; border:0; cursor:pointer; min-width:74px;
+    background:linear-gradient(180deg,#ff3d54,#d81f38); color:#fff; font-weight:700; font-size:14px}
+  .playbtn:active{transform:scale(.95)}
+  .playbtn:disabled{opacity:.55}
+  .play-status{font-size:12.5px; color:var(--dim); margin-top:10px; min-height:16px}
+
   /* dpad */
   .dpad{position:relative; width:210px; height:210px; margin:4px auto 0}
   .dpad .btn{position:absolute; min-height:0}
@@ -171,6 +182,16 @@
         <div class="btn app-pv" data-app="3201910019365"><span class="ico">📦</span>Prime</div>
         <div class="btn app-hs" data-app="3201901017640"><span class="ico">⭐</span>Hotstar</div>
       </div>
+    </div>
+
+    <!-- play a song on YouTube -->
+    <div class="card">
+      <div class="label">▶ Play on YouTube</div>
+      <div class="play-row">
+        <input id="songInput" type="text" placeholder="Type a song or video…" autocomplete="off" spellcheck="false">
+        <button class="playbtn" id="playBtn">Play</button>
+      </div>
+      <div class="play-status" id="playStatus"></div>
     </div>
 
     <!-- navigation dpad -->
@@ -296,6 +317,33 @@ const key   = k => sendCmd('samsungvd.remoteControl','send', k);
 const vol   = v => sendCmd('audioVolume','setVolume', v);
 const playback = c => sendCmd('mediaPlayback', c);
 const launch = id => sendCmd('custom.launchapp','launchApp', id);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+// Type a song -> open YouTube, search, and play the top result.
+async function playOnYouTube(q){
+  if(onCooldown()){ toast('Paused — rate limit, one sec…', true); return; }
+  const url = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q);
+  const btn = $('#playBtn'), st = $('#playStatus');
+  const step = m => st.textContent = m;
+  btn.disabled = true; btn.textContent = '…';
+  try{
+    step('Opening YouTube…');
+    if(!(await launch('9Ur5IzDKqV.TizenYouTube'))) throw new Error('offline');
+    await wait(8000);                                   // this TV is slow to load the app
+    step('Searching “' + q + '”…');
+    if(!(await sendCmd('custom.tvsearch','search',[q, url]))) throw new Error('offline');
+    await wait(4500);                                   // let results load + first item focus
+    step('Playing top result…');
+    await sendCmd('samsungvd.remoteControl','send','OK');
+    step('▶ Playing: ' + q);
+    toast('Playing ' + q);
+    setTimeout(()=>{ if(st.textContent.startsWith('▶')) st.textContent=''; }, 7000);
+  }catch(e){
+    step('Could not play — TV offline or busy. Try again.');
+  }finally{
+    btn.disabled = false; btn.textContent = 'Play';
+  }
+}
 
 async function refresh(force=false){
   if(!token()){ openToken(); return; }
@@ -366,6 +414,9 @@ function bumpVol(d){ const n = Math.max(0, Math.min(100, parseInt(slider.value,1
 function tap(el){ el.style.transform='scale(.92)'; setTimeout(()=>el.style.transform='',110); }
 
 // settings / token
+$('#playBtn').onclick = ()=>{ const q = $('#songInput').value.trim(); if(!q){ toast('Type a song name', true); return; } playOnYouTube(q); };
+$('#songInput').addEventListener('keydown', e=>{ if(e.key === 'Enter') $('#playBtn').click(); });
+
 $('#settingsBtn').onclick = openToken;
 $('#refreshBtn').onclick = ()=>{ $('#refreshBtn').style.transform='rotate(360deg)'; setTimeout(()=>$('#refreshBtn').style.transform='',400); refresh(true); };
 function openToken(){ $('#tokenInput').value = token(); $('#overlay').classList.add('show'); }
