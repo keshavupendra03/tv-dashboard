@@ -238,6 +238,8 @@ const DEVICE_ID = '7ecdbf54-4088-e986-48ed-a7ab3accab1d';
 const BASE = 'https://api.smartthings.com/v1/devices/' + DEVICE_ID;
 const TOKEN_KEY = 'st_token';
 let polling = null;
+let cooldownUntil = 0;      // pause all traffic until this time (ms) after a 429
+let lastVolTap = 0;         // throttle rapid volume presses
 
 const $ = s => document.querySelector(s);
 const token = () => localStorage.getItem(TOKEN_KEY) || '';
@@ -256,18 +258,34 @@ async function api(path, opts={}){
     headers:{ 'Authorization':'Bearer ' + token(), 'Content-Type':'application/json', ...(opts.headers||{}) }
   });
   if(r.status === 401){ openToken(); throw new Error('Token expired or invalid'); }
+  if(r.status === 429){
+    const retry = parseInt(r.headers.get('Retry-After') || '20', 10) || 20;
+    startCooldown(retry);
+    throw new Error('rate limit');
+  }
   if(!r.ok){ const b = await r.text(); throw new Error(parseErr(b)); }
   return r.status === 204 ? {} : r.json();
 }
 function parseErr(b){ try{ return JSON.parse(b).error.message }catch{ return 'request failed' } }
 
+function startCooldown(sec){
+  cooldownUntil = Date.now() + sec * 1000;
+  setConn('wait', `rate-limited · ${sec}s`);
+  toast(`Easy — SmartThings rate limit. Pausing ${sec}s`, true);
+  // auto-recover: refresh once the cooldown ends
+  setTimeout(()=>{ if(token()) refresh(); }, sec * 1000 + 300);
+}
+const onCooldown = () => Date.now() < cooldownUntil;
+
 async function sendCmd(capability, command, args){
+  if(onCooldown()){ toast('Paused — rate limit, one sec…', true); return false; }
   const body = { commands:[{ component:'main', capability, command }] };
   if(args !== undefined) body.commands[0].arguments = Array.isArray(args) ? args : [args];
   try{
     await api('/commands', { method:'POST', body: JSON.stringify(body) });
     return true;
   }catch(e){
+    if(/rate limit/i.test(e.message)) return false;   // already handled by startCooldown
     toast(/offline|invalid device state/i.test(e.message) ? 'TV is offline' : e.message, true);
     return false;
   }
@@ -279,16 +297,19 @@ const vol   = v => sendCmd('audioVolume','setVolume', v);
 const playback = c => sendCmd('mediaPlayback', c);
 const launch = id => sendCmd('custom.launchapp','launchApp', id);
 
-async function refresh(){
+async function refresh(force=false){
   if(!token()){ openToken(); return; }
+  if(onCooldown()) return;
   setConn('wait','checking…');
   try{
     const h = await api('/health');
     if(h.state !== 'ONLINE'){ setConn('off','TV offline'); setPower('Standby / Off', ''); return; }
     setConn('on','online');
-    // request fresh then read
-    api('/commands',{method:'POST',body:JSON.stringify({commands:[{component:'main',capability:'refresh',command:'refresh'}]})}).catch(()=>{});
-    await new Promise(r=>setTimeout(r,1200));
+    // Only ask the TV to push fresh state on a manual refresh — not on every poll (saves requests)
+    if(force){
+      api('/commands',{method:'POST',body:JSON.stringify({commands:[{component:'main',capability:'refresh',command:'refresh'}]})}).catch(()=>{});
+      await new Promise(r=>setTimeout(r,1200));
+    }
     const s = (await api('/status')).components.main;
     const power = s.switch?.switch?.value ?? '—';
     const v = s.audioVolume?.volume?.value ?? 0;
@@ -330,8 +351,9 @@ $('#powerBtn').onclick = async e=>{ tap(e.currentTarget);
 };
 $('#tvOff').onclick = async e=>{ tap(e.currentTarget);
   if(await sendCmd('switch','off')){ toast('Turning off'); setTimeout(refresh,2500); } };
-$('#volUp').onclick   = e=>{ tap(e.currentTarget); sendCmd('audioVolume','volumeUp').then(()=>bumpVol(+1)); };
-$('#volDown').onclick = e=>{ tap(e.currentTarget); sendCmd('audioVolume','volumeDown').then(()=>bumpVol(-1)); };
+function tooSoonVol(){ const n=Date.now(); if(n-lastVolTap < 350) return true; lastVolTap=n; return false; }
+$('#volUp').onclick   = e=>{ tap(e.currentTarget); if(tooSoonVol())return; bumpVol(+1); sendCmd('audioVolume','volumeUp'); };
+$('#volDown').onclick = e=>{ tap(e.currentTarget); if(tooSoonVol())return; bumpVol(-1); sendCmd('audioVolume','volumeDown'); };
 $('#muteBtn').onclick = async e=>{ tap(e.currentTarget);
   const muted = $('#muteBtn').style.opacity === '1';
   if(await sendCmd('audioMute', muted ? 'unmute' : 'mute')) setTimeout(refresh, 800); };
@@ -345,7 +367,7 @@ function tap(el){ el.style.transform='scale(.92)'; setTimeout(()=>el.style.trans
 
 // settings / token
 $('#settingsBtn').onclick = openToken;
-$('#refreshBtn').onclick = ()=>{ $('#refreshBtn').style.transform='rotate(360deg)'; setTimeout(()=>$('#refreshBtn').style.transform='',400); refresh(); };
+$('#refreshBtn').onclick = ()=>{ $('#refreshBtn').style.transform='rotate(360deg)'; setTimeout(()=>$('#refreshBtn').style.transform='',400); refresh(true); };
 function openToken(){ $('#tokenInput').value = token(); $('#overlay').classList.add('show'); }
 $('#tokenCancel').onclick = ()=> $('#overlay').classList.remove('show');
 $('#tokenSave').onclick = ()=>{
@@ -357,8 +379,8 @@ $('#tokenSave').onclick = ()=>{
 };
 
 // boot
-if(!token()) openToken(); else refresh();
-polling = setInterval(()=>{ if(token() && !document.hidden) refresh(); }, 15000);
+if(!token()) openToken(); else refresh(true);
+polling = setInterval(()=>{ if(token() && !document.hidden) refresh(); }, 30000);
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && token()) refresh(); });
 </script>
 </body>
