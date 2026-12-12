@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f1a">
+<title>TV Remote</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📺</text></svg>">
+<style>
+  :root{
+    --bg:#0b0f1a; --bg2:#121829; --card:#171f33; --card2:#1d2742;
+    --line:#26314f; --txt:#e8edf7; --dim:#8b97b4; --accent:#5b8cff; --accent2:#3a6bff;
+    --green:#36d399; --red:#ff5b6e; --amber:#ffb545; --radius:18px;
+    --shadow:0 8px 30px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; height:100%}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:radial-gradient(1200px 600px at 50% -10%, #16203a 0%, var(--bg) 55%) fixed;
+    color:var(--txt); min-height:100%;
+    padding:env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 24px);
+    display:flex; flex-direction:column; align-items:center;
+  }
+  .wrap{width:100%; max-width:460px}
+  header{display:flex; align-items:center; gap:12px; padding:22px 4px 14px}
+  header .logo{font-size:26px}
+  header h1{font-size:19px; font-weight:700; margin:0; letter-spacing:.2px}
+  header .sub{font-size:12px; color:var(--dim); margin-top:2px}
+  .spacer{flex:1}
+  .iconbtn{width:40px; height:40px; border-radius:12px; border:1px solid var(--line);
+    background:var(--card); color:var(--txt); font-size:17px; display:grid; place-items:center;
+    cursor:pointer; transition:.15s}
+  .iconbtn:active{transform:scale(.92)}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px;vertical-align:middle}
+  .dot.on{background:var(--green); box-shadow:0 0 8px var(--green)}
+  .dot.off{background:var(--red)}
+  .dot.wait{background:var(--amber)}
+
+  .card{background:linear-gradient(180deg,var(--card),var(--bg2));
+    border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow);
+    padding:16px; margin-bottom:14px}
+  .status-row{display:flex; align-items:center; justify-content:space-between; gap:10px}
+  .status-main{font-size:15px; font-weight:600}
+  .status-sub{font-size:12.5px; color:var(--dim); margin-top:3px}
+  .pill{font-size:12px; padding:5px 11px; border-radius:999px; border:1px solid var(--line);
+    background:var(--card2); color:var(--dim); white-space:nowrap}
+
+  .grid{display:grid; gap:10px}
+  .g2{grid-template-columns:1fr 1fr}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g4{grid-template-columns:repeat(4,1fr)}
+
+  .btn{border:1px solid var(--line); background:var(--card2); color:var(--txt);
+    border-radius:14px; padding:14px 10px; font-size:14px; font-weight:600; cursor:pointer;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
+    transition:.12s; user-select:none; min-height:52px}
+  .btn .ico{font-size:20px; line-height:1}
+  .btn:active{transform:scale(.95); background:#243257}
+  .btn.wide{flex-direction:row; gap:9px}
+  .btn.power{background:linear-gradient(180deg,#2a3356,#202843); border-color:#33406a}
+  .btn.power.is-on{background:linear-gradient(180deg,#123a2b,#0f2f23); border-color:#1f5e45; color:#aef4d6}
+  .btn.danger{color:#ffb9c1}
+  .label{font-size:12px; color:var(--dim); text-transform:uppercase; letter-spacing:.8px;
+    margin:2px 4px 10px; font-weight:700}
+
+  /* volume */
+  .vol{display:flex; align-items:center; gap:12px}
+  .vol input[type=range]{flex:1; -webkit-appearance:none; appearance:none; height:8px;
+    border-radius:999px; background:linear-gradient(90deg,var(--accent) 0%,var(--accent) var(--p,40%),#2a3760 var(--p,40%));
+    outline:none}
+  .vol input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:22px;height:22px;
+    border-radius:50%; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.4); cursor:pointer}
+  .vol input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:#fff;cursor:pointer}
+  .volnum{min-width:34px; text-align:center; font-weight:700; font-size:16px}
+
+  /* app brand colors */
+  .app-yt{background:linear-gradient(180deg,#2a1420,#20101a); border-color:#5a2230}
+  .app-nf{background:linear-gradient(180deg,#2a1414,#1c0e0e); border-color:#5a2222}
+  .app-pv{background:linear-gradient(180deg,#0f2030,#0c1826); border-color:#1d4668}
+  .app-hs{background:linear-gradient(180deg,#141a2e,#101427); border-color:#2a3a66}
+
+  /* dpad */
+  .dpad{position:relative; width:210px; height:210px; margin:4px auto 0}
+  .dpad .btn{position:absolute; min-height:0}
+  .dpad .up{top:0; left:70px; width:70px; height:70px; border-radius:16px 16px 6px 6px}
+  .dpad .down{bottom:0; left:70px; width:70px; height:70px; border-radius:6px 6px 16px 16px}
+  .dpad .left{left:0; top:70px; width:70px; height:70px; border-radius:16px 6px 6px 16px}
+  .dpad .right{right:0; top:70px; width:70px; height:70px; border-radius:6px 16px 16px 6px}
+  .dpad .ok{left:70px; top:70px; width:70px; height:70px; border-radius:50%;
+    background:radial-gradient(circle at 50% 35%,#3a6bff,#2347b8); border-color:#4f7bff; color:#fff; font-size:15px}
+
+  .toast{position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(20px);
+    background:#0e1526; border:1px solid var(--line); color:var(--txt); padding:11px 18px;
+    border-radius:12px; font-size:13.5px; box-shadow:var(--shadow); opacity:0; pointer-events:none;
+    transition:.25s; z-index:50; max-width:90vw}
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+  .toast.err{border-color:#5a2230; color:#ffc2cb}
+
+  /* overlay (token) */
+  .overlay{position:fixed; inset:0; background:rgba(6,9,16,.85); backdrop-filter:blur(8px);
+    display:none; align-items:center; justify-content:center; padding:22px; z-index:100}
+  .overlay.show{display:flex}
+  .modal{width:100%; max-width:420px; background:linear-gradient(180deg,var(--card),var(--bg2));
+    border:1px solid var(--line); border-radius:20px; padding:22px; box-shadow:var(--shadow)}
+  .modal h2{margin:0 0 6px; font-size:18px}
+  .modal p{margin:0 0 16px; font-size:13px; color:var(--dim); line-height:1.5}
+  .modal input{width:100%; padding:13px 14px; border-radius:12px; border:1px solid var(--line);
+    background:#0d1424; color:var(--txt); font-size:14px; margin-bottom:14px; font-family:monospace}
+  .modal .row{display:flex; gap:10px}
+  .modal button{flex:1; padding:13px; border-radius:12px; border:0; font-size:14px; font-weight:700; cursor:pointer}
+  .btn-primary{background:linear-gradient(180deg,var(--accent),var(--accent2)); color:#fff}
+  .btn-ghost{background:var(--card2); color:var(--txt); border:1px solid var(--line)!important}
+  .link{color:var(--accent); text-decoration:none}
+  .muted{opacity:.5; pointer-events:none; filter:saturate(.4)}
+  footer{color:var(--dim); font-size:11px; text-align:center; margin-top:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">📺</div>
+    <div>
+      <h1>TV Remote</h1>
+      <div class="sub" id="connText"><span class="dot wait"></span>connecting…</div>
+    </div>
+    <div class="spacer"></div>
+    <div class="iconbtn" id="refreshBtn" title="Refresh">⟳</div>
+    <div class="iconbtn" id="settingsBtn" title="Settings">⚙️</div>
+  </header>
+
+  <div id="app">
+    <!-- status -->
+    <div class="card">
+      <div class="status-row">
+        <div>
+          <div class="status-main" id="powerText">—</div>
+          <div class="status-sub" id="nowText">Tap refresh to update</div>
+        </div>
+        <div class="pill" id="volPill">Vol —</div>
+      </div>
+    </div>
+
+    <!-- power + source -->
+    <div class="grid g3" style="margin-bottom:14px">
+      <div class="btn power" id="powerBtn"><span class="ico">⏻</span>Power</div>
+      <div class="btn" data-key="HOME"><span class="ico">🏠</span>Home</div>
+      <div class="btn" data-key="MENU"><span class="ico">☰</span>Menu</div>
+    </div>
+
+    <!-- volume -->
+    <div class="card">
+      <div class="label">Volume</div>
+      <div class="vol">
+        <div class="btn" id="muteBtn" style="min-height:44px;width:52px"><span class="ico">🔇</span></div>
+        <input type="range" id="volSlider" min="0" max="100" value="20">
+        <div class="volnum" id="volNum">20</div>
+      </div>
+      <div class="grid g2" style="margin-top:12px">
+        <div class="btn wide" id="volDown"><span class="ico">🔉</span>Vol −</div>
+        <div class="btn wide" id="volUp"><span class="ico">🔊</span>Vol +</div>
+      </div>
+    </div>
+
+    <!-- apps -->
+    <div class="card">
+      <div class="label">Apps</div>
+      <div class="grid g4">
+        <div class="btn app-yt" data-app="9Ur5IzDKqV.TizenYouTube"><span class="ico">▶️</span>YouTube</div>
+        <div class="btn app-nf" data-app="3201907018807"><span class="ico">🎬</span>Netflix</div>
+        <div class="btn app-pv" data-app="3201910019365"><span class="ico">📦</span>Prime</div>
+        <div class="btn app-hs" data-app="3201901017640"><span class="ico">⭐</span>Hotstar</div>
+      </div>
+    </div>
+
+    <!-- navigation dpad -->
+    <div class="card">
+      <div class="label">Navigation</div>
+      <div class="dpad">
+        <div class="btn up" data-key="UP"><span class="ico">▲</span></div>
+        <div class="btn left" data-key="LEFT"><span class="ico">◀</span></div>
+        <div class="btn ok" data-key="OK">OK</div>
+        <div class="btn right" data-key="RIGHT"><span class="ico">▶</span></div>
+        <div class="btn down" data-key="DOWN"><span class="ico">▼</span></div>
+      </div>
+      <div class="grid g2" style="margin-top:14px">
+        <div class="btn wide" data-key="BACK"><span class="ico">↩</span>Back</div>
+        <div class="btn wide" data-key="EXIT"><span class="ico">✕</span>Exit</div>
+      </div>
+    </div>
+
+    <!-- playback -->
+    <div class="card">
+      <div class="label">Playback</div>
+      <div class="grid g4">
+        <div class="btn" data-pb="rewind"><span class="ico">⏪</span></div>
+        <div class="btn" data-pb="play"><span class="ico">▶️</span></div>
+        <div class="btn" data-pb="pause"><span class="ico">⏸️</span></div>
+        <div class="btn" data-pb="fastForward"><span class="ico">⏩</span></div>
+      </div>
+      <div class="grid g2" style="margin-top:10px">
+        <div class="btn wide" data-pb="stop"><span class="ico">⏹️</span>Stop</div>
+        <div class="btn wide danger" id="tvOff"><span class="ico">⏻</span>TV Off</div>
+      </div>
+    </div>
+
+    <!-- channels -->
+    <div class="card">
+      <div class="label">Channel</div>
+      <div class="grid g2">
+        <div class="btn wide" data-ch="channelDown"><span class="ico">▽</span>Ch −</div>
+        <div class="btn wide" data-ch="channelUp"><span class="ico">△</span>Ch +</div>
+      </div>
+    </div>
+
+    <footer>Controls your Samsung TV via SmartThings · status auto-refreshes</footer>
+  </div>
+</div>
+
+<!-- token overlay -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2>🔑 Connect your TV</h2>
+    <p>Paste your <b>SmartThings personal access token</b>. It's stored only in <b>this browser</b> on your device — never uploaded, never in the code.
+    <br><br>Get one at <a class="link" href="https://account.smartthings.com/tokens" target="_blank" rel="noopener">account.smartthings.com/tokens</a> (enable <i>Devices</i> permissions).</p>
+    <input id="tokenInput" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocomplete="off" spellcheck="false">
+    <div class="row">
+      <button class="btn-ghost" id="tokenCancel">Cancel</button>
+      <button class="btn-primary" id="tokenSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const DEVICE_ID = '7ecdbf54-4088-e986-48ed-a7ab3accab1d';
+const BASE = 'https://api.smartthings.com/v1/devices/' + DEVICE_ID;
+const TOKEN_KEY = 'st_token';
+let polling = null;
+
+const $ = s => document.querySelector(s);
+const token = () => localStorage.getItem(TOKEN_KEY) || '';
+
+function toast(msg, isErr){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (isErr ? ' err' : '');
+  clearTimeout(t._t);
+  t._t = setTimeout(()=> t.className = 'toast', 1800);
+}
+
+async function api(path, opts={}){
+  const r = await fetch(BASE + path, {
+    ...opts,
+    headers:{ 'Authorization':'Bearer ' + token(), 'Content-Type':'application/json', ...(opts.headers||{}) }
+  });
+  if(r.status === 401){ openToken(); throw new Error('Token expired or invalid'); }
+  if(!r.ok){ const b = await r.text(); throw new Error(parseErr(b)); }
+  return r.status === 204 ? {} : r.json();
+}
+function parseErr(b){ try{ return JSON.parse(b).error.message }catch{ return 'request failed' } }
+
+async function sendCmd(capability, command, args){
+  const body = { commands:[{ component:'main', capability, command }] };
+  if(args !== undefined) body.commands[0].arguments = Array.isArray(args) ? args : [args];
+  try{
+    await api('/commands', { method:'POST', body: JSON.stringify(body) });
+    return true;
+  }catch(e){
+    toast(/offline|invalid device state/i.test(e.message) ? 'TV is offline' : e.message, true);
+    return false;
+  }
+}
+
+// high-level actions
+const key   = k => sendCmd('samsungvd.remoteControl','send', k);
+const vol   = v => sendCmd('audioVolume','setVolume', v);
+const playback = c => sendCmd('mediaPlayback', c);
+const launch = id => sendCmd('custom.launchapp','launchApp', id);
+
+async function refresh(){
+  if(!token()){ openToken(); return; }
+  setConn('wait','checking…');
+  try{
+    const h = await api('/health');
+    if(h.state !== 'ONLINE'){ setConn('off','TV offline'); setPower('Standby / Off', ''); return; }
+    setConn('on','online');
+    // request fresh then read
+    api('/commands',{method:'POST',body:JSON.stringify({commands:[{component:'main',capability:'refresh',command:'refresh'}]})}).catch(()=>{});
+    await new Promise(r=>setTimeout(r,1200));
+    const s = (await api('/status')).components.main;
+    const power = s.switch?.switch?.value ?? '—';
+    const v = s.audioVolume?.volume?.value ?? 0;
+    const muted = s.audioMute?.mute?.value === 'muted';
+    const app = s.tvChannel?.tvChannelName?.value || '';
+    setPower(power === 'on' ? 'Powered on' : 'Standby / Off', prettyApp(app));
+    $('#powerBtn').classList.toggle('is-on', power === 'on');
+    setVolUI(v, muted);
+  }catch(e){
+    setConn('off', e.message.slice(0,24));
+  }
+}
+function prettyApp(a){
+  if(!a || a==='org.tizen.menu') return 'Home screen';
+  if(/youtube/i.test(a)) return 'YouTube';
+  if(/netflix/i.test(a)) return 'Netflix';
+  if(/prime|amazon/i.test(a)) return 'Prime Video';
+  return a.length>22 ? 'App running' : a;
+}
+function setConn(state, txt){ $('#connText').innerHTML = `<span class="dot ${state}"></span>${txt}`; }
+function setPower(main, sub){ $('#powerText').textContent = main; $('#nowText').textContent = sub || '—'; }
+function setVolUI(v, muted){
+  $('#volNum').textContent = muted ? '🔇' : v;
+  $('#volPill').textContent = muted ? 'Muted' : 'Vol ' + v;
+  const sl = $('#volSlider'); sl.value = v; sl.style.setProperty('--p', v + '%');
+  $('#muteBtn').style.opacity = muted ? 1 : .6;
+}
+
+// ---- wire up ----
+document.querySelectorAll('[data-key]').forEach(b=> b.onclick = ()=>{ key(b.dataset.key); tap(b); });
+document.querySelectorAll('[data-app]').forEach(b=> b.onclick = ()=>{ launch(b.dataset.app).then(ok=>{ if(ok) toast('Opening ' + b.textContent.trim()); }); tap(b); });
+document.querySelectorAll('[data-pb]').forEach(b=> b.onclick = ()=>{ playback(b.dataset.pb); tap(b); });
+document.querySelectorAll('[data-ch]').forEach(b=> b.onclick = ()=>{ sendCmd('tvChannel', b.dataset.ch); tap(b); });
+
+$('#powerBtn').onclick = async e=>{ tap(e.currentTarget);
+  const on = e.currentTarget.classList.contains('is-on');
+  const ok = await sendCmd('switch', on ? 'off' : 'on');
+  if(ok){ toast(on ? 'Turning off' : 'Turning on'); setTimeout(refresh, 2500); }
+};
+$('#tvOff').onclick = async e=>{ tap(e.currentTarget);
+  if(await sendCmd('switch','off')){ toast('Turning off'); setTimeout(refresh,2500); } };
+$('#volUp').onclick   = e=>{ tap(e.currentTarget); sendCmd('audioVolume','volumeUp').then(()=>bumpVol(+1)); };
+$('#volDown').onclick = e=>{ tap(e.currentTarget); sendCmd('audioVolume','volumeDown').then(()=>bumpVol(-1)); };
+$('#muteBtn').onclick = async e=>{ tap(e.currentTarget);
+  const muted = $('#muteBtn').style.opacity === '1';
+  if(await sendCmd('audioMute', muted ? 'unmute' : 'mute')) setTimeout(refresh, 800); };
+
+const slider = $('#volSlider');
+slider.oninput = ()=>{ $('#volNum').textContent = slider.value; slider.style.setProperty('--p', slider.value + '%'); };
+slider.onchange = ()=>{ vol(parseInt(slider.value,10)).then(ok=>{ if(ok) toast('Volume ' + slider.value); }); };
+function bumpVol(d){ const n = Math.max(0, Math.min(100, parseInt(slider.value,10)+d)); setVolUI(n, false); }
+
+function tap(el){ el.style.transform='scale(.92)'; setTimeout(()=>el.style.transform='',110); }
+
+// settings / token
+$('#settingsBtn').onclick = openToken;
+$('#refreshBtn').onclick = ()=>{ $('#refreshBtn').style.transform='rotate(360deg)'; setTimeout(()=>$('#refreshBtn').style.transform='',400); refresh(); };
+function openToken(){ $('#tokenInput').value = token(); $('#overlay').classList.add('show'); }
+$('#tokenCancel').onclick = ()=> $('#overlay').classList.remove('show');
+$('#tokenSave').onclick = ()=>{
+  const v = $('#tokenInput').value.trim();
+  if(!v){ toast('Enter a token', true); return; }
+  localStorage.setItem(TOKEN_KEY, v);
+  $('#overlay').classList.remove('show');
+  toast('Token saved'); refresh();
+};
+
+// boot
+if(!token()) openToken(); else refresh();
+polling = setInterval(()=>{ if(token() && !document.hidden) refresh(); }, 15000);
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && token()) refresh(); });
+</script>
+</body>
+</html>
